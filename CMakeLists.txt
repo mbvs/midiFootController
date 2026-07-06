@@ -35,7 +35,11 @@ pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
 
-add_executable(midiFootController main.cpp )
+add_executable(midiFootController
+        main.cpp
+        ButtonDebouncer.cpp
+        ButtonLEDs.cpp
+)
 
 pico_set_program_name(midiFootController "midiFootController")
 pico_set_program_version(midiFootController "0.1")
@@ -57,4 +61,3 @@ pico_generate_pio_header(midiFootController ${CMAKE_CURRENT_LIST_DIR}/ws2812.pio
 target_link_libraries(midiFootController hardware_pio hardware_clocks)
 
 pico_add_extra_outputs(midiFootController)
-

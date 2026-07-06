@@ -1,7 +1,9 @@
 #include "pico/stdlib.h"
+#include "stdio.h"
 
-#include "ButtonDebouncer.cpp"
-#include "ButtonLEDs.cpp"
+#include "ButtonDebouncer.h"
+#include "ButtonLEDs.h"
+
 
 int main(void)
 {
