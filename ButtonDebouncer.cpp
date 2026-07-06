@@ -34,6 +34,8 @@ public:
         restore_interrupts(save);
     }
 
+    uint8_t state() const { return state_; }
+
 private:
     static bool callback(struct repeating_timer *t)
     {

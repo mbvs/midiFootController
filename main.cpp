@@ -1,6 +1,7 @@
 #include "pico/stdlib.h"
 
 #include "ButtonDebouncer.cpp"
+#include "ButtonLEDs.cpp"
 
 int main(void)
 {
@@ -11,12 +12,17 @@ int main(void)
     
     
     ButtonDebouncer buttons;
+    ButtonLEDs      leds;
     buttons.init();
+    leds.init();
 
     while (true)
     {
         uint8_t pressed, released, long_pressed;
         buttons.poll(pressed, released, long_pressed);
+        // Pass btn_state so held buttons stay lit between events
+        leds.update(pressed, released, long_pressed, buttons.state());
+
         for (int i = 0; i < buttons.NUM_BUTTONS; i++)
         {
             if (pressed & (1u << i))
