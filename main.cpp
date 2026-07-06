@@ -1,11 +1,14 @@
 #include "pico/stdlib.h"
 #include "hardware/timer.h"
+#include "hardware/sync.h"
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdio.h>
+
 
 // GPIO pin for each button
 #define NUM_BUTTONS     5
-static const uint BUTTON_PINS[NUM_BUTTONS] = {2, 3, 4, 5, 6};
+static const uint BUTTON_PINS[NUM_BUTTONS] = {4};
 
 // We only use the lower 4 bits of each history byte.
 // 0x0F = all four samples were HIGH (pressed)
