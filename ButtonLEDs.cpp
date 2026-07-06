@@ -14,12 +14,13 @@ void ButtonLEDs::update(uint8_t pressed, uint8_t released, uint8_t long_pressed,
                          uint8_t btn_state) {
     for (int i = 0; i < NUM_LEDS; i++) {
         uint8_t mask = 1u << i;
-        if      (long_pressed & mask)  leds_[i] = COLOR_LONG_PRESS;
-        else if (pressed      & mask)  leds_[i] = COLOR_PRESSED;
+        if      (pressed & mask)  leds_[i] = COLOR_PRESSED;
+        else if (long_pressed      & mask)  leds_[i] = COLOR_LONG_PRESS;
         else if (released     & mask)  leds_[i] = COLOR_IDLE;
         // btn_state tells us what's currently held between events
-        else if (btn_state    & mask)  leds_[i] = COLOR_PRESSED;
+        else if (btn_state    & mask)  leds_[i] = COLOR_LONG_PRESS;
     }
+
     show();
 }
 
