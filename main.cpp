@@ -5,74 +5,100 @@
 #include <stdbool.h>
 #include <stdio.h>
 
+#include "ButtonDebouncer.cpp"   // or paste the class above into one 
 
-// GPIO pin for each button
-#define NUM_BUTTONS     5
-static const uint BUTTON_PINS[NUM_BUTTONS] = {4};
+#define SCAN_INTERVAL 10000 // 10 ms in microseconds
+// Buttons on GPIOs 2–6 → mask = 0b1111100 = 0x7C, then shift down by 2
+#define BTN_PIN_BASE 2
+#define BTN_MASK (0x1Fu << BTN_PIN_BASE) // 5 bits starting at pin 2
+#define NUM_BUTTONS 5
+#define LONG_PRESS_TICKS 50 // 50 × 10 ms = 500 ms
 
-// We only use the lower 4 bits of each history byte.
-// 0x0F = all four samples were HIGH (pressed)
-// 0x00 = all four samples were LOW  (released)
-#define HISTORY_MASK    0x0F
-#define DEBOUNCE_TICKS  4       // samples needed to confirm a state
-#define SCAN_INTERVAL   10000   // 10 ms in microseconds
+// 4-sample history, but now per-button history is packed into 4 parallel uint8_t words.
+// history[t] holds "which buttons were HIGH at sample tick t" as a 5-bit mask.
+static volatile uint8_t sample_history[4]; // ring of 4 snapshots
+static volatile uint8_t sample_idx;
 
-static volatile uint8_t  btn_history[NUM_BUTTONS];  // shift register per button
-static volatile uint8_t  btn_state;                 // bitmask: bit N = button N stable state
-static volatile uint8_t  btn_pressed;               // set on stable press  (cleared by app)
-static volatile uint8_t  btn_released;              // set on stable release (cleared by app)
+static volatile uint8_t btn_state;
+static volatile uint8_t btn_pressed;
+static volatile uint8_t btn_released;
+static volatile uint8_t btn_long_pressed;         // one-shot flag, like btn_pressed
+static volatile uint8_t press_ticks[NUM_BUTTONS]; // counts ticks held since stable press
+
+void print_binary8(uint8_t val)
+{
+    for (int b = 7; b >= 0; b--)
+    {
+        putchar((val & (1 << b)) ? '1' : '0');
+    }
+}
 
 // Called by the timer every 10 ms on core 0 by default.
 // Returns true to keep the timer repeating.
-static bool debounce_callback(struct repeating_timer *t) {
+static bool debounce_callback(struct repeating_timer *t)
+{
     (void)t;
 
-    for (int i = 0; i < NUM_BUTTONS; i++) {
-        // Read the raw GPIO level (active-low buttons: pressed = 0, so invert).
-        uint8_t sample = gpio_get(BUTTON_PINS[i]) ? 0 : 1;
+    uint8_t snapshot = ~(gpio_get_all() >> BTN_PIN_BASE) & 0x1F;
 
-        // Shift history left by 1, insert new sample in bit 0, keep only 4 bits.
-        btn_history[i] = ((btn_history[i] << 1) | sample) & HISTORY_MASK;
+    sample_history[sample_idx & 3] = snapshot;
+    sample_idx++;
 
-        uint8_t mask = (1u << i);
+    uint8_t all_high = sample_history[0] & sample_history[1] & sample_history[2] & sample_history[3];
+    uint8_t all_low = ~(sample_history[0] | sample_history[1] | sample_history[2] | sample_history[3]) & 0x1F;
 
-        if (btn_history[i] == HISTORY_MASK) {
-            // All 4 samples HIGH → stable press
-            if (!(btn_state & mask)) {
-                btn_state   |= mask;
-                btn_pressed |= mask;   // signal to application
+    uint8_t newly_pressed = all_high & ~btn_state;
+    uint8_t newly_released = all_low & btn_state;
+
+    btn_state = (btn_state | newly_pressed) & ~newly_released;
+    btn_pressed |= newly_pressed;
+    btn_released |= newly_released;
+
+    // Reset counters for any button that just released
+    for (int i = 0; i < NUM_BUTTONS; i++)
+    {
+        uint8_t mask = 1u << i;
+        if (newly_released & mask)
+        {
+            press_ticks[i] = 0;
+        }
+        else if (btn_state & mask)
+        {
+            // Saturate at LONG_PRESS_TICKS to avoid overflow
+            if (press_ticks[i] < LONG_PRESS_TICKS)
+            {
+                press_ticks[i]++;
             }
-        } else if (btn_history[i] == 0x00) {
-            // All 4 samples LOW → stable release
-            if (btn_state & mask) {
-                btn_state    &= ~mask;
-                btn_released |= mask;  // signal to application
+            else if (press_ticks[i] == LONG_PRESS_TICKS)
+            {
+                btn_long_pressed |= mask;
+                press_ticks[i]++; // go to LONG_PRESS_TICKS+1 so flag fires only once
             }
         }
-        // Any mixed pattern → transient; ignore until stable
     }
+
     return true;
 }
 
-void buttons_init(void) {
-    printf("buttons init\n");
-    for (int i = 0; i < NUM_BUTTONS; i++) {
-        gpio_init(BUTTON_PINS[i]);
-        gpio_set_dir(BUTTON_PINS[i], GPIO_IN);
-        gpio_pull_up(BUTTON_PINS[i]);   // assume active-low wiring
-        btn_history[i] = 0x00;
-        printf("initalized button %d!\n", i);
+void buttons_init(void)
+{
+    for (int i = 0; i < NUM_BUTTONS; i++)
+    {
+        gpio_init(BTN_PIN_BASE + i);
+        gpio_set_dir(BTN_PIN_BASE + i, GPIO_IN);
+        gpio_pull_up(BTN_PIN_BASE + i); // assume active-low wiring
+        press_ticks[i] = 0;
+        printf("Initialized button %d\n", i);
     }
-    btn_state    = 0;
-    btn_pressed  = 0;
+    btn_state = 0;
+    btn_pressed = 0;
     btn_released = 0;
-    printf("buttons_init done\n");
-    fflush(stdout);
 }
 
-int main(void) {
+int main(void)
+{
     stdio_init_all();
-    setvbuf(stdout, NULL, _IONBF, 0);   // add this line
+    setvbuf(stdout, NULL, _IONBF, 0);
     printf("\033[2J\033[3J\033[H");
     printf("Program main\n");
     buttons_init();
@@ -81,19 +107,26 @@ int main(void) {
     struct repeating_timer timer;
     add_repeating_timer_us(SCAN_INTERVAL, debounce_callback, NULL, &timer);
 
-    while (true) {
+    while (true)
+    {
         // Atomically snapshot and clear the event flags.
-        printf("Waiting for button events...\n");
         uint32_t save = save_and_disable_interrupts();
-        uint8_t pressed  = btn_pressed;
+        uint8_t pressed = btn_pressed;
         uint8_t released = btn_released;
-        btn_pressed  = 0;
+        uint8_t long_pressed = btn_long_pressed;
+        btn_pressed = 0;
         btn_released = 0;
+        btn_long_pressed = 0;
         restore_interrupts(save);
 
-        for (int i = 0; i < NUM_BUTTONS; i++) {
-            if (pressed  & (1u << i)) printf("BTN%d pressed\n",  i);
-            if (released & (1u << i)) printf("BTN%d released\n", i);
+        for (int i = 0; i < NUM_BUTTONS; i++)
+        {
+            if (pressed & (1u << i))
+                printf("BTN%d pressed\n", i);
+            if (released & (1u << i))
+                printf("BTN%d released\n", i);
+            if (long_pressed & (1u << i))
+                printf("BTN%d long pressed\n", i);
         }
 
         tight_loop_contents();
