@@ -16,7 +16,7 @@ public:
 
     // Colours for each button state                  r    g    b
     static constexpr uint32_t COLOR_IDLE        = grb(0,   0,  20);  // dim blue
-    static constexpr uint32_t COLOR_PRESSED     = grb(0,  80,   0);  // green
+    static constexpr uint32_t COLOR_PRESS       = grb(0,  80,   0);  // green
     static constexpr uint32_t COLOR_LONG_PRESS  = grb(80,  0,  0);   // red
     static constexpr uint32_t COLOR_OFF         = grb(0,   0,   0);
 
@@ -27,6 +27,7 @@ public:
                 uint8_t btn_state);
 
     void fill(uint32_t color);
+    void set_led_color(uint8_t index, uint32_t color);
 
 private:
     void show();
@@ -34,4 +35,5 @@ private:
     PIO      pio_;
     uint     sm_;
     uint32_t leds_[NUM_LEDS] = {};
+    uint8_t long_press_active_ = 0;
 };

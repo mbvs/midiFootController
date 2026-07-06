@@ -4,6 +4,22 @@
 #include "ButtonDebouncer.h"
 #include "ButtonLEDs.h"
 
+    ButtonDebouncer buttons;
+    ButtonLEDs      leds;
+
+static void on_button_pressed(uint8_t button) {
+    printf("BTN%d pressed\n", button);
+    leds.set_led_color(button, ButtonLEDs::COLOR_PRESS);
+}
+
+static void on_button_released(uint8_t button) {
+    printf("BTN%d released\n", button);
+}
+
+static void on_button_long_pressed(uint8_t button) {
+    printf("BTN%d long pressed\n", button);
+    leds.set_led_color(button, ButtonLEDs::COLOR_LONG_PRESS);
+}
 
 int main(void)
 {
@@ -13,27 +29,15 @@ int main(void)
     printf("Midi Foot Controller running...\n");
     
     
-    ButtonDebouncer buttons;
-    ButtonLEDs      leds;
-    buttons.init();
+    buttons.init(on_button_pressed, on_button_released, on_button_long_pressed);
     leds.init();
 
     while (true)
     {
         uint8_t pressed, released, long_pressed;
         buttons.poll(pressed, released, long_pressed);
-        // Pass btn_state so held buttons stay lit between events
-        leds.update(pressed, released, long_pressed, buttons.state());
-
-        for (int i = 0; i < buttons.NUM_BUTTONS; i++)
-        {
-            if (pressed & (1u << i))
-                printf("BTN%d pressed\n", i);
-            if (released & (1u << i))
-                printf("BTN%d released\n", i);
-            if (long_pressed & (1u << i))
-                printf("BTN%d long pressed\n", i);
-        }
+        // // Pass btn_state so held buttons stay lit between events
+        // leds.update(pressed, released, long_pressed, buttons.state());
 
         tight_loop_contents();
     }

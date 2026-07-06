@@ -2,8 +2,13 @@
 #include "hardware/sync.h"
 #include <stdint.h>
 
-void ButtonDebouncer::init()
+void ButtonDebouncer::init(EventCallback on_pressed, EventCallback on_released,
+                           EventCallback on_long_pressed)
 {
+    on_pressed_cb_ = on_pressed;
+    on_released_cb_ = on_released;
+    on_long_pressed_cb_ = on_long_pressed;
+
     for (int i = 0; i < NUM_BUTTONS; i++)
     {
         gpio_init(PIN_BASE + i);
@@ -21,6 +26,8 @@ void ButtonDebouncer::poll(uint8_t &pressed, uint8_t &released, uint8_t &long_pr
     long_pressed = long_pressed_;
     pressed_ = released_ = long_pressed_ = 0;
     restore_interrupts(save);
+
+    dispatch_callbacks(pressed, released, long_pressed);
 }
 
 bool ButtonDebouncer::callback(struct repeating_timer *t)
@@ -28,6 +35,24 @@ bool ButtonDebouncer::callback(struct repeating_timer *t)
     auto *self = static_cast<ButtonDebouncer *>(t->user_data);
     self->tick();
     return true;
+}
+
+void ButtonDebouncer::dispatch_callbacks(uint8_t pressed, uint8_t released,
+                                         uint8_t long_pressed)
+{
+    for (int i = 0; i < NUM_BUTTONS; i++)
+    {
+        uint8_t mask = 1u << i;
+        if ((pressed & mask) && on_pressed_cb_) {
+            on_pressed_cb_(i);
+        }
+        if ((released & mask) && on_released_cb_) {
+            on_released_cb_(i);
+        }
+        if ((long_pressed & mask) && on_long_pressed_cb_) {
+            on_long_pressed_cb_(i);
+        }
+    }
 }
 
 void ButtonDebouncer::tick()
