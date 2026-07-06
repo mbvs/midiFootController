@@ -68,13 +68,17 @@ void buttons_init(void) {
 
 int main(void) {
     stdio_init_all();
+    printf("\033[2J\033[3J\033[H");
+    printf("Program main");
     buttons_init();
+    printf("Buttons initialized\n");
 
     struct repeating_timer timer;
     add_repeating_timer_us(SCAN_INTERVAL, debounce_callback, NULL, &timer);
 
     while (true) {
         // Atomically snapshot and clear the event flags.
+        printf("Waiting for button events...\n");
         uint32_t save = save_and_disable_interrupts();
         uint8_t pressed  = btn_pressed;
         uint8_t released = btn_released;
