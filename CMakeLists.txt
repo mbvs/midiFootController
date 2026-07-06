@@ -52,6 +52,9 @@ target_link_libraries(midiFootController
 target_include_directories(midiFootController PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
 )
+# Pull in the WS2812 PIO program from pico-examples
+pico_generate_pio_header(midiFootController ${PICO_SDK_PATH}/../pico-examples/pio/ws2812/ws2812.pio)
+target_link_libraries(midiFootController hardware_pio hardware_clocks)
 
 pico_add_extra_outputs(midiFootController)
 
