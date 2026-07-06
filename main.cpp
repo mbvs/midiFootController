@@ -55,21 +55,26 @@ static bool debounce_callback(struct repeating_timer *t) {
 }
 
 void buttons_init(void) {
+    printf("buttons init\n");
     for (int i = 0; i < NUM_BUTTONS; i++) {
         gpio_init(BUTTON_PINS[i]);
         gpio_set_dir(BUTTON_PINS[i], GPIO_IN);
         gpio_pull_up(BUTTON_PINS[i]);   // assume active-low wiring
         btn_history[i] = 0x00;
+        printf("initalized button %d!\n", i);
     }
     btn_state    = 0;
     btn_pressed  = 0;
     btn_released = 0;
+    printf("buttons_init done\n");
+    fflush(stdout);
 }
 
 int main(void) {
     stdio_init_all();
+    setvbuf(stdout, NULL, _IONBF, 0);   // add this line
     printf("\033[2J\033[3J\033[H");
-    printf("Program main");
+    printf("Program main\n");
     buttons_init();
     printf("Buttons initialized\n");
 
